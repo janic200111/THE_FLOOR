@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Board{% endblock %}
+
+{% block content %}
+<h1>Board (dodatkowy widok)</h1>
+<p class="small">To jest zapasowa “tablica”. Główny widok hosta jest na <code>/</code>.</p>
+
+<h3>QR1</h3>
+<p><code>{{ qr1 }}</code></p>
+
+<h3>QR2</h3>
+<p><code>{{ qr2 }}</code></p>
+
+<p class="small"><a href="/">Powrót do dashboardu</a></p>
+{% endblock %}

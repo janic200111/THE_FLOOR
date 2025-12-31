@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Host{% endblock %}
+
+{% block content %}
+<style>
+  :root{
+    --g1:#0aa84f; --g2:#067a3a;
+    --card:rgba(255,255,255,0.16);
+    --line:rgba(255,255,255,0.26);
+    --txt:#fff;
+    --red:#ef4444;
+    --green:#22c55e;
+  }
+  body{
+    margin:0;
+    background: radial-gradient(1200px 900px at 20% 10%, var(--g1) 0%, var(--g2) 70%);
+    color:var(--txt);
+    font-family: system-ui, Arial, sans-serif;
+    min-height:100vh;
+  }
+  .wrap{ max-width:1200px; margin:0 auto; padding:18px; }
+  .top{ display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+  .pill{ padding:6px 12px; border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,0.12); font-weight:900; }
+  .grid{ display:grid; gap:14px; }
+  @media(min-width:900px){ .cols2{ grid-template-columns: 1fr 1fr; } }
+  .card{ border:1px solid var(--line); background:var(--card); border-radius:18px; padding:14px; backdrop-filter: blur(6px); }
+  .qrimg{ width:min(240px, 60vw); border-radius:14px; border:1px solid var(--line); background:#fff; }
+  .disabled{ opacity:0.35; filter:grayscale(1); }
+  .slideBox{ width:100%; aspect-ratio:16/9; border-radius:18px; border:1px solid var(--line); background:rgba(255,255,255,0.10); overflow:hidden; display:grid; place-items:center; }
+  .slideBox img{ width:100%; height:100%; object-fit:contain; background:#062a14; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th,td{ padding:8px; border-bottom:1px solid rgba(255,255,255,0.18); text-align:left; }
+  .muted{ opacity:0.9; font-size:13px; }
+  .hostBtns{ display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .btn{
+    border:0; border-radius:14px; padding:12px 14px;
+    font-weight:900; font-size:16px; cursor:pointer; color:#061018;
+  }
+  .btnAccept{ background: var(--green); }
+  .btnReject{ background: #fde047; }
+  .btnReset{ background: rgba(255,255,255,0.85); }
+  .timer{
+    font-size:44px; font-weight:1000; letter-spacing:1px;
+  }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div class="pill">HOST: {{ host }}</div>
+    <div class="pill">FAZA: <span id="phase">...</span></div>
+    <div class="pill">TURA: <span id="turn">...</span></div>
+    <div class="pill">CZAS: <span class="timer" id="timer">--</span></div>
+  </div>
+
+  <div class="grid cols2" style="margin-top:14px;">
+    <div class="card" id="qr1Card">
+      <h2 style="margin:0 0 10px 0;">Użytkownik 1 (QR1)</h2>
+      <img class="qrimg" src="/static/qr/qr1.png" alt="QR1">
+      <div class="muted" style="margin-top:8px;">{{ join1 }}</div>
+      <div class="muted" id="qr1Status">...</div>
+    </div>
+
+    <div class="card" id="qr2Card">
+      <h2 style="margin:0 0 10px 0;">Użytkownik 2 (QR2)</h2>
+      <img class="qrimg" src="/static/qr/qr2.png" alt="QR2">
+      <div class="muted" style="margin-top:8px;">{{ join2 }}</div>
+      <div class="muted" id="qr2Status">...</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h2 style="margin:0 0 10px 0;">Aktualne zdjęcie</h2>
+    <div class="slideBox">
+      <img id="slideImg" style="display:none;" alt="slide">
+      <div id="slidePh" style="font-weight:900; font-size:20px; text-align:center;">
+        Czekam na 2 uczestników…
+      </div>
+    </div>
+
+    <div class="muted" style="margin-top:8px;">
+      <span id="slideInfo">—</span>
+      <span id="pendingInfo" style="margin-left:12px;"></span>
+    </div>
+
+    <div class="hostBtns" id="decisionBtns" style="display:none;">
+      <button class="btn btnAccept" onclick="hostAccept()">AKCEPTUJ</button>
+      <button class="btn btnReject" onclick="hostReject()">ODRZUĆ (następne zdjęcie)</button>
+      <button class="btn btnReset" onclick="hostReset()">RESET</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h2 style="margin:0 0 10px 0;">Logi</h2>
+    <table>
+      <thead><tr><th>czas</th><th>zdarzenie</th></tr></thead>
+      <tbody id="logBody"><tr><td colspan="2" class="muted">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const phaseEl = document.getElementById("phase");
+  const turnEl = document.getElementById("turn");
+  const timerEl = document.getElementById("timer");
+  const qr1Card = document.getElementById("qr1Card");
+  const qr2Card = document.getElementById("qr2Card");
+  const qr1Status = document.getElementById("qr1Status");
+  const qr2Status = document.getElementById("qr2Status");
+
+  const slideImg = document.getElementById("slideImg");
+  const slidePh = document.getElementById("slidePh");
+  const slideInfo = document.getElementById("slideInfo");
+
+  const pendingInfo = document.getElementById("pendingInfo");
+  const decisionBtns = document.getElementById("decisionBtns");
+
+  const logBody = document.getElementById("logBody");
+
+  function esc(s){
+    return String(s ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  }
+
+  function fmt(sec){
+    sec = Math.max(0, sec|0);
+    const m = Math.floor(sec/60);
+    const s = sec%60;
+    return `${m}:${String(s).padStart(2,"0")}`;
+  }
+
+  async function tick(){
+    const r = await fetch("/api/state", {cache:"no-store"});
+    const st = await r.json();
+
+    phaseEl.textContent = st.phase;
+    turnEl.textContent = st.turn;
+    timerEl.textContent = fmt(st.turn_time_left);
+
+    // QR status (znikanie = „disabled”)
+    if(st.slots.QR1.active){ qr1Card.classList.add("disabled"); qr1Status.textContent = "Zajęte: " + (st.slots.QR1.name||""); }
+    else { qr1Card.classList.remove("disabled"); qr1Status.textContent = "Wolne"; }
+
+    if(st.slots.QR2.active){ qr2Card.classList.add("disabled"); qr2Status.textContent = "Zajęte: " + (st.slots.QR2.name||""); }
+    else { qr2Card.classList.remove("disabled"); qr2Status.textContent = "Wolne"; }
+
+    // slide
+    if(st.slide_url){
+      slideImg.src = st.slide_url;
+      slideImg.style.display = "block";
+      slidePh.style.display = "none";
+      slideInfo.textContent = `Slajd ${st.slide_index+1}/${st.slides_total}`;
+    } else {
+      slideImg.style.display = "none";
+      slidePh.style.display = "block";
+      slideInfo.textContent = "Brak obrazków w static/slides/";
+    }
+
+    // pending accept/reject
+    if(st.pending_answer){
+      decisionBtns.style.display = "flex";
+      pendingInfo.textContent = `Oczekuje na decyzję hosta: ${st.pending_by}`;
+    } else {
+      decisionBtns.style.display = "none";
+      pendingInfo.textContent = "";
+    }
+
+    // logs
+    const logs = st.logs || [];
+    if(logs.length === 0){
+      logBody.innerHTML = `<tr><td colspan="2" class="muted">Brak</td></tr>`;
+    } else {
+      logBody.innerHTML = logs.map(x => `<tr><td>${esc(x.ts)}</td><td>${esc(x.msg)}</td></tr>`).join("");
+    }
+  }
+
+  async function hostAccept(){ await fetch("/api/host/accept", {method:"POST"}); }
+  async function hostReject(){ await fetch("/api/host/reject", {method:"POST"}); }
+  async function hostReset(){ await fetch("/api/host/reset", {method:"POST"}); }
+
+  tick();
+  setInterval(tick, 500); // pół sekundy, żeby timer był „żywy”
+</script>
+{% endblock %}

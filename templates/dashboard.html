@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h1>Dashboard działa</h1>
+<p class="small">Jeśli to widzisz na telefonie, to problem był w poprzednim HTML/JS.</p>
+
+<p><b>QR1:</b> <code>{{ join1 }}</code></p>
+<p><b>QR2:</b> <code>{{ join2 }}</code></p>
+
+<p><a href="/admin/logs">Logi (HTML)</a></p>
+<p><a href="/api/logs?limit=10">Logi (JSON)</a></p>
+{% endblock %}
