@@ -1,339 +1,288 @@
-from fastapi import FastAPI, Request, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
-from fastapi.templating import Jinja2Templates
+"""Serwer HTTP gry. Zasady są w game.py, ustawienia sieci w config.py."""
+import argparse
+import secrets
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-import uuid
-import time
-import os
+from fastapi.templating import Jinja2Templates
+
+import config
+from game import Game, GameError, Player
+from signing import SignError, Signer
 
 PORT = 8000
-HEARTBEAT_TTL = 8.0
 
-TURN_SECONDS = 60
-PASS_PENALTY = 5
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+
+# Klucz dla hosta otwierającego panel z innego urządzenia niż serwer.
+# Zapisany w pliku, żeby telefon prowadzącego działał też po restarcie.
+HOST_KEY = config.load_host_key()
 
 app = FastAPI()
-templates = Jinja2Templates(directory="templates")
-app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+SETTINGS = config.load_settings()
+game = Game(STATIC_DIR / "slides", save_file=BASE_DIR / "session.json")
+signer = Signer(STATIC_DIR / "slides")
+
+# Endpointy są "async", więc wykonują się po kolei w jednym wątku
+# i nie zmieniają stanu gry równocześnie.
+
+
+@app.exception_handler(GameError)
+async def game_error(request: Request, exc: GameError):
+    return JSONResponse({"error": str(exc)}, status_code=409)
+
+
+@app.exception_handler(SignError)
+async def sign_error(request: Request, exc: SignError):
+    return JSONResponse({"error": str(exc)}, status_code=409)
 
 
 # -----------------------
-# Stan gry w RAM
+# Uprawnienia
 # -----------------------
-STATE = {
-    "slots": {
-        "QR1": {"token": None, "name": None, "last_seen": 0.0},  # user1
-        "QR2": {"token": None, "name": None, "last_seen": 0.0},  # user2
-    },
-
-    "phase": "WAITING",          # WAITING / PLAY
-    "turn": "QR1",               # QR1 starts always
-    "turn_time_left": TURN_SECONDS,
-    "turn_running": True,
-    "pending_answer": False,     # czy host ma zaakceptować/odrzucić
-    "pending_by": None,          # "QR1"/"QR2"
-    "last_tick": time.time(),
-
-    "slide_index": 0,
-    "logs": []
-}
+def is_host(request: Request) -> bool:
+    """Host = przeglądarka na komputerze z serwerem albo urządzenie z kluczem."""
+    ip = request.client.host if request.client else ""
+    if ip in ("127.0.0.1", "::1") or ip in config.local_ips():
+        return True
+    return secrets.compare_digest(request.cookies.get("host_key", "").encode(), HOST_KEY.encode())
 
 
-# -----------------------
-# Helpers
-# -----------------------
-def now() -> float:
-    return time.time()
+def require_host(request: Request):
+    if not is_host(request):
+        raise HTTPException(403, detail="Tylko dla hosta")
 
 
-def add_log(msg: str):
-    STATE["logs"].insert(0, {"ts": time.strftime("%H:%M:%S"), "msg": msg})
-    if len(STATE["logs"]) > 250:
-        STATE["logs"].pop()
+HOST_ONLY = [Depends(require_host)]
 
 
-def slot_active(which: str) -> bool:
-    s = STATE["slots"][which]
-    return bool(s["token"]) and (now() - s["last_seen"] <= HEARTBEAT_TTL)
+def current_player(request: Request):
+    return game.by_token(request.cookies.get("token"))
 
 
-def free_expired_slots():
-    for which in ("QR1", "QR2"):
-        if STATE["slots"][which]["token"] and not slot_active(which):
-            add_log(f"{which} disconnected (heartbeat timeout)")
-            STATE["slots"][which] = {"token": None, "name": None, "last_seen": 0.0}
-
-
-def slides_list():
-    folder = os.path.join("static", "slides")
-    if not os.path.isdir(folder):
-        return []
-    files = [f for f in os.listdir(folder) if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))]
-    files.sort()
-    return files
-
-
-def current_slide_url():
-    files = slides_list()
-    if not files:
-        return None, 0
-    idx = max(0, min(STATE["slide_index"], len(files) - 1))
-    return f"/static/slides/{files[idx]}", len(files)
-
-
-def advance_slide():
-    files = slides_list()
-    if not files:
-        return
-    STATE["slide_index"] += 1
-    if STATE["slide_index"] >= len(files):
-        # zapętlenie (jeśli nie chcesz, zmień na len(files)-1)
-        STATE["slide_index"] = 0
-
-
-def start_turn(which: str):
-    STATE["turn"] = which
-    STATE["turn_time_left"] = TURN_SECONDS
-    STATE["turn_running"] = True
-    STATE["pending_answer"] = False
-    STATE["pending_by"] = None
-    STATE["last_tick"] = now()
-    add_log(f"TURN -> {which} ({STATE['slots'][which]['name']})")
-
-
-def ensure_phase_and_tick():
-    """
-    - zwalnia wygasłe sloty
-    - ustala fazę WAITING/PLAY
-    - aktualizuje odliczanie czasu (server-side)
-    - obsługuje timeout (0s)
-    """
-    free_expired_slots()
-
-    both = slot_active("QR1") and slot_active("QR2")
-    if not both:
-        STATE["phase"] = "WAITING"
-        # reset minimalny
-        STATE["pending_answer"] = False
-        STATE["pending_by"] = None
-        STATE["turn_running"] = True
-        STATE["turn"] = "QR1"
-        STATE["turn_time_left"] = TURN_SECONDS
-        STATE["last_tick"] = now()
-        return
-
-    # mamy dwóch graczy -> PLAY
-    if STATE["phase"] != "PLAY":
-        STATE["phase"] = "PLAY"
-        STATE["slide_index"] = 0
-        start_turn("QR1")  # zawsze startuje user1
-
-    # tick timera
-    t = now()
-    dt = t - STATE["last_tick"]
-    STATE["last_tick"] = t
-
-    if STATE["phase"] == "PLAY" and STATE["turn_running"] and not STATE["pending_answer"]:
-        STATE["turn_time_left"] -= dt
-        if STATE["turn_time_left"] <= 0:
-            # timeout: następny slajd + tura na drugiego
-            STATE["turn_time_left"] = 0
-            add_log(f"TIMEOUT on {STATE['turn']}")
-            advance_slide()
-            next_turn = "QR2" if STATE["turn"] == "QR1" else "QR1"
-            start_turn(next_turn)
-
-
-def auth_slot_from_cookies(request: Request):
-    which = request.cookies.get("slot")
-    token = request.cookies.get("token")
-    name = request.cookies.get("name", "Unknown")
-
-    if which not in ("QR1", "QR2") or not token:
-        raise HTTPException(status_code=403, detail="Brak sesji")
-
-    if STATE["slots"][which]["token"] != token:
-        raise HTTPException(status_code=403, detail="Sesja wygasła / zastąpiona")
-
-    return which, token, name
+def require_player(request: Request) -> Player:
+    p = current_player(request)
+    if not p:
+        raise HTTPException(403, detail="Sesja wygasła")
+    return p
 
 
 # -----------------------
-# Views
+# Widoki
 # -----------------------
+@app.get("/")
+async def root():
+    return RedirectResponse("/host")
+
+
+def host_view(request: Request, key: str, template: str):
+    if key and secrets.compare_digest(key.encode(), HOST_KEY.encode()):
+        resp = RedirectResponse(request.url.path, status_code=303)
+        resp.set_cookie("host_key", key, httponly=True, samesite="lax")
+        return resp
+    if not is_host(request):
+        return HTMLResponse(
+            "<meta charset='utf-8'><p>Panel hosta otwórz na komputerze z serwerem "
+            "albo użyj linku z kluczem z konsoli serwera.</p>", status_code=403)
+    return templates.TemplateResponse(request, template, {"rules": game.rules})
+
+
 @app.get("/host", response_class=HTMLResponse)
-def host_view(request: Request):
-    ensure_phase_and_tick()
-    # linki pokazujemy (to ma być to, co kodujesz w QR plikach)
-    host = request.headers.get("host", f"127.0.0.1:{PORT}")
-    join1 = f"http://{host}/join/QR1"
-    join2 = f"http://{host}/join/QR2"
-    return templates.TemplateResponse("host.html", {"request": request, "host": host, "join1": join1, "join2": join2})
+async def host_page(request: Request, key: str = ""):
+    return host_view(request, key, "host.html")
 
 
-@app.get("/join/{which}", response_class=HTMLResponse)
-def join_page(request: Request, which: str):
-    ensure_phase_and_tick()
-    which = which.upper()
-    if which not in ("QR1", "QR2"):
-        raise HTTPException(404)
-
-    # blokada: jeśli slot aktywny
-    if slot_active(which):
-        raise HTTPException(status_code=409, detail=f"{which} zajęty")
-
-    return templates.TemplateResponse("join.html", {"request": request, "which": which})
+@app.get("/host/phone", response_class=HTMLResponse)
+async def host_phone_page(request: Request, key: str = ""):
+    """Telefon prowadzącego: odpowiedzi, których nie widać na dużym ekranie."""
+    return host_view(request, key, "phone.html")
 
 
-@app.post("/join/{which}")
-def do_join(request: Request, which: str, name: str = Form(...)):
-    ensure_phase_and_tick()
-    which = which.upper()
-    if which not in ("QR1", "QR2"):
-        raise HTTPException(404)
+@app.get("/host/sign", response_class=HTMLResponse)
+async def sign_page(request: Request, key: str = ""):
+    return host_view(request, key, "sign.html")
 
-    if slot_active(which):
-        raise HTTPException(status_code=409, detail=f"{which} zajęty")
 
-    token = str(uuid.uuid4())
-    STATE["slots"][which] = {"token": token, "name": name.strip()[:40], "last_seen": now()}
-    add_log(f"{which} joined: {STATE['slots'][which]['name']}")
-    ensure_phase_and_tick()
+@app.get("/join", response_class=HTMLResponse)
+async def join_page(request: Request):
+    if current_player(request):
+        return RedirectResponse("/play", status_code=303)
+    return templates.TemplateResponse(request, "join.html", {"error": "", "name": "", "returning": game.returning()})
 
-    resp = RedirectResponse(url=f"/buttons?which={which}", status_code=303)
-    resp.set_cookie("slot", which, httponly=True, samesite="lax")
-    resp.set_cookie("token", token, httponly=True, samesite="lax")
-    resp.set_cookie("name", STATE["slots"][which]["name"], httponly=True, samesite="lax")
+
+@app.post("/join")
+async def do_join(request: Request, name: str = Form("")):
+    try:
+        p = game.join(name)
+    except GameError as e:
+        return templates.TemplateResponse(
+            request, "join.html", {"error": str(e), "name": name, "returning": game.returning()}, status_code=409)
+    resp = RedirectResponse("/play", status_code=303)
+    resp.set_cookie("token", p.token, httponly=True, samesite="lax", max_age=7 * 24 * 3600)
     return resp
 
 
-@app.get("/buttons", response_class=HTMLResponse)
-def buttons_page(request: Request, which: str):
-    ensure_phase_and_tick()
-    which = which.upper()
-    slot, token, name = auth_slot_from_cookies(request)
-    if which != slot:
-        raise HTTPException(403, detail="Zły slot w URL")
-
-    return templates.TemplateResponse("buttons.html", {"request": request, "which": slot, "name": name})
+@app.get("/play", response_class=HTMLResponse)
+async def play_page(request: Request):
+    p = current_player(request)
+    if not p:
+        return RedirectResponse("/join", status_code=303)
+    return templates.TemplateResponse(request, "play.html", {"player": p, "rules": game.rules})
 
 
 # -----------------------
-# APIs
+# API gracza
 # -----------------------
-@app.get("/api/state", response_class=JSONResponse)
-def api_state():
-    ensure_phase_and_tick()
-    slide_url, total = current_slide_url()
-
-    return JSONResponse({
-        "phase": STATE["phase"],
-        "turn": STATE["turn"],
-        "turn_time_left": max(0, int(STATE["turn_time_left"])),  # sekundy
-        "pending_answer": STATE["pending_answer"],
-        "pending_by": STATE["pending_by"],
-
-        "slots": {
-            "QR1": {"active": slot_active("QR1"), "name": STATE["slots"]["QR1"]["name"]},
-            "QR2": {"active": slot_active("QR2"), "name": STATE["slots"]["QR2"]["name"]},
-        },
-
-        "slide_url": slide_url,
-        "slide_index": STATE["slide_index"],
-        "slides_total": total,
-
-        "logs": STATE["logs"][:60],
-    })
+@app.post("/api/me")
+async def player_state(p: Player = Depends(require_player), away: bool = Form(False)):
+    """Stan gry dla telefonu, jednocześnie sygnał, że gracz jest połączony."""
+    game.heartbeat(p, away)
+    return game.player_view(p)
 
 
-@app.post("/api/heartbeat")
-def heartbeat(request: Request):
-    ensure_phase_and_tick()
-    which, token, name = auth_slot_from_cookies(request)
-    STATE["slots"][which]["last_seen"] = now()
-    return {"ok": True}
+@app.post("/api/me/{action}")
+async def player_action(action: str, p: Player = Depends(require_player), category: str = Form("")):
+    game.heartbeat(p)
+    if action == "answer":
+        game.answer(p)
+    elif action == "pass":
+        game.pass_slide(p)
+    elif action == "boost":
+        game.boost(p)
+    elif action == "choose":
+        game.choose(category, by=p)
+    else:
+        raise HTTPException(404)
+    return game.player_view(p)
 
 
-@app.post("/api/action")
-def participant_action(request: Request, action: str = Form(...)):
-    ensure_phase_and_tick()
-    which, token, name = auth_slot_from_cookies(request)
-
-    action = action.upper()
-    if STATE["phase"] != "PLAY":
-        return {"ok": True, "ignored": True, "reason": "not in PLAY"}
-
-    # tylko gracz w turze może działać
-    if which != STATE["turn"]:
-        return {"ok": True, "ignored": True, "reason": "not your turn"}
-
-    # jeśli czeka na decyzję hosta, nic nie rób
-    if STATE["pending_answer"]:
-        return {"ok": True, "ignored": True, "reason": "pending host decision"}
-
-    if action == "PASS":
-        # -5s i next slide
-        STATE["turn_time_left"] -= PASS_PENALTY
-        if STATE["turn_time_left"] < 0:
-            STATE["turn_time_left"] = 0
-        add_log(f"{which} PASS (-{PASS_PENALTY}s) by {name}")
-        advance_slide()
-        # timer dalej leci; jeśli spadł do 0, timeout obsłuży tick przy następnym api/state
-        return {"ok": True, "pass": True, "time_left": int(max(0, STATE["turn_time_left"]))}
-
-    if action == "ANSWER":
-        # zatrzymaj timer, oczekuj decyzji hosta
-        STATE["pending_answer"] = True
-        STATE["pending_by"] = which
-        STATE["turn_running"] = False
-        add_log(f"{which} ANSWER by {name} (waiting host)")
-        return {"ok": True, "answer": True}
-
-    return JSONResponse({"ok": False, "error": "unknown action"}, status_code=400)
+# -----------------------
+# API hosta
+# -----------------------
+def slide_url(category: str, name: str) -> str:
+    return quote(f"/static/slides/{category}/{name}")
 
 
-@app.post("/api/host/accept")
-def host_accept():
-    ensure_phase_and_tick()
-    if STATE["phase"] != "PLAY" or not STATE["pending_answer"]:
-        return {"ok": True, "ignored": True}
-
-    who = STATE["pending_by"]
-    add_log(f"HOST ACCEPT on {who}")
-    # accept: next slide + switch turn
-    advance_slide()
-    next_turn = "QR2" if who == "QR1" else "QR1"
-    start_turn(next_turn)
-    return {"ok": True}
+def host_state() -> dict:
+    game.tick()
+    view = game.host_view()
+    view["answer"] = ""
+    if view["slide"]:
+        category, name = view["slide"]
+        view["answer"] = signer.answer(category, name)
+        view["slide"] = slide_url(category, name)
+    return view
 
 
-@app.post("/api/host/reject")
-def host_reject():
-    ensure_phase_and_tick()
-    if STATE["phase"] != "PLAY" or not STATE["pending_answer"]:
-        return {"ok": True, "ignored": True}
-
-    who = STATE["pending_by"]
-    add_log(f"HOST REJECT on {who}")
-    # reject: next slide for same player, restart timer running (bez zmiany gracza)
-    advance_slide()
-    STATE["pending_answer"] = False
-    STATE["pending_by"] = None
-    STATE["turn_running"] = True
-    STATE["last_tick"] = now()
-    return {"ok": True}
+@app.get("/api/host/state", dependencies=HOST_ONLY)
+async def get_host_state():
+    return host_state()
 
 
-@app.post("/api/host/reset")
-def host_reset():
-    # reset ręczny (na wypadek)
-    STATE["slide_index"] = 0
-    STATE["logs"].clear()
-    STATE["phase"] = "WAITING"
-    STATE["turn"] = "QR1"
-    STATE["turn_time_left"] = TURN_SECONDS
-    STATE["turn_running"] = True
-    STATE["pending_answer"] = False
-    STATE["pending_by"] = None
-    STATE["last_tick"] = now()
-    return {"ok": True}
+@app.post("/api/host/do/{action}", dependencies=HOST_ONLY)
+async def host_action(action: str, category: str = Form(""), pid: int = Form(0)):
+    game.tick()
+    if action == "start":
+        game.start()
+    elif action == "choose":
+        game.choose(category)
+    elif action == "accept":
+        game.judge(True)
+    elif action == "reject":
+        game.judge(False)
+    elif action == "walkover":
+        game.walkover()
+    elif action == "next":
+        game.next_duel()
+    elif action == "finish":
+        game.finish()
+    elif action == "reset":
+        game.reset()
+    elif action == "remove":
+        game.remove(pid)
+    else:
+        raise HTTPException(404)
+    return host_state()
+
+
+def slide_view(category: str, name: str) -> dict:
+    return {"category": category, "name": name, "answer": signer.answer(category, name), "url": slide_url(category, name)}
+
+
+@app.get("/api/host/slides", dependencies=HOST_ONLY)
+async def list_slides():
+    return [slide_view(c, n) for c in game.categories() for n in game.slides(c)]
+
+
+@app.post("/api/host/sign", dependencies=HOST_ONLY)
+async def sign_slide(category: str = Form(...), name: str = Form(...), answer: str = Form("")):
+    if category not in game.categories() or name not in game.slides(category):
+        raise SignError("Nie ma już takiego slajdu. Odśwież stronę.")
+    new = signer.sign(category, name, answer)
+    game.rename_slide(category, name, new)
+    return slide_view(category, new)
+
+
+def server_url(request: Request) -> str:
+    port = (request.scope.get("server") or ("", PORT))[1]
+    return f"http://{config.server_address(SETTINGS)}:{port}"
+
+
+def join_url(request: Request) -> str:
+    return server_url(request) + "/join"
+
+
+@app.get("/api/host/settings", dependencies=HOST_ONLY)
+async def get_settings(request: Request):
+    return {**SETTINGS, "detected_ips": config.local_ips(), "join": join_url(request)}
+
+
+@app.post("/api/host/settings", dependencies=HOST_ONLY)
+async def update_settings(
+    request: Request,
+    wifi_ssid: str = Form(""),
+    wifi_password: str = Form(""),
+    wifi_open: bool = Form(False),
+    address: str = Form(""),
+):
+    try:
+        new = config.validate_settings(wifi_ssid, wifi_password, wifi_open, address)
+        config.save_settings(new)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except OSError as e:
+        return JSONResponse({"error": f"Nie udało się zapisać ustawień: {e}"}, status_code=500)
+    SETTINGS.update(new)
+    return await get_settings(request)
+
+
+@app.get("/api/host/qr/{kind}", dependencies=HOST_ONLY)
+async def qr_image(request: Request, kind: str):
+    if kind == "join":
+        data = join_url(request)
+    elif kind == "phone":
+        data = f"{server_url(request)}/host/phone?key={HOST_KEY}"
+    elif kind == "wifi" and SETTINGS["wifi_ssid"]:
+        data = config.wifi_payload(SETTINGS)
+    else:
+        raise HTTPException(404)
+    return Response(config.qr_png(data), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    ap = argparse.ArgumentParser(description="Serwer gry The Floor")
+    ap.add_argument("--port", type=int, default=PORT)
+    args = ap.parse_args()
+
+    print(f"\n  Panel hosta (ten komputer):    http://127.0.0.1:{args.port}/host")
+    print(f"  Panel hosta (inne urządzenie): http://{config.server_address(SETTINGS)}:{args.port}/host?key={HOST_KEY}\n")
+    uvicorn.run(app, host="0.0.0.0", port=args.port, log_level="warning")

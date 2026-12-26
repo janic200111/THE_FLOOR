@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}The Floor – podpisy{% endblock %}
+
+{% block content %}
+<style>
+  main{ max-width:900px; margin:0 auto; padding:16px; min-height:100dvh; display:flex; flex-direction:column; gap:14px; }
+  .top{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  h1{ font-size:34px; line-height:1; margin-right:auto; }
+  a{ color:var(--lemon); }
+  select{ font:inherit; color:inherit; background:var(--tile); border:0; border-radius:6px; padding:12px; flex:1 1 260px; min-width:0; }
+  label.only{ display:flex; gap:8px; align-items:center; }
+  #img{ width:100%; height:min(56dvh,620px); object-fit:contain; background:var(--seam); border-radius:8px; }
+  form{ display:grid; grid-template-columns:1fr auto; gap:10px; }
+  .nav{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .btn{ padding:12px 18px; border-radius:6px; background:var(--tile); }
+  .btn:disabled{ color:var(--muted); }
+  #msg{ min-height:1.4em; }
+  #empty{ font-size:30px; text-align:center; margin:12vh 0; }
+</style>
+<main>
+  <div class="top"><h1>Podpisz slajdy</h1><a href="/host/phone">Telefon prowadzącego</a><a href="/host">Panel gry</a></div>
+  <div class="top">
+    <select id="cat" aria-label="Kategoria"></select>
+    <label class="only"><input type="checkbox" id="only" checked> Tylko bez odpowiedzi</label>
+  </div>
+  <p id="empty" hidden>Tu wszystko jest podpisane.</p>
+  <div id="work" hidden style="display:flex;flex-direction:column;gap:14px">
+    <img id="img" alt="Slajd do podpisania">
+    <form id="form">
+      <input id="answer" aria-label="Odpowiedź" placeholder="Odpowiedź" maxlength="100" autocomplete="off" enterkeyhint="done">
+      <button class="cta">Zapisz</button>
+    </form>
+    <div class="nav"><button class="btn" id="prev">Poprzedni</button><span id="pos"></span><button class="btn" id="skip">Następny</button></div>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+let all = [], list = [], at = 0;
+function say(text, bad){ $("msg").className = bad ? "error" : ""; setText($("msg"), text); }
+
+function drawCategories(){
+  const cats = new Map();
+  for(const s of all){ const c = cats.get(s.category) || [0, 0]; c[0] += !s.answer; c[1]++; cats.set(s.category, c); }
+  const left = all.filter(s => !s.answer).length, value = $("cat").value;
+  $("cat").replaceChildren(new Option(`Wszystkie, bez odpowiedzi: ${left}`, ""),
+    ...[...cats].map(([c, [n, total]]) => new Option(n ? `${c}, bez odpowiedzi: ${n} z ${total}` : c, c)));
+  $("cat").value = value;
+}
+/* Lista ustalana przy zmianie filtra, żeby po zapisie dało się wrócić do poprzedniego slajdu */
+function filter(){
+  list = all.filter(s => (!$("cat").value || s.category === $("cat").value) && (!$("only").checked || !s.answer));
+  for(let i = list.length - 1; i > 0; i--){   // kolejność losowa, nie alfabetyczna
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  at = 0; show();
+}
+function show(){
+  const s = list[at];
+  $("empty").hidden = !!s; $("work").hidden = !s;
+  if(!s) return;
+  $("img").src = s.url;
+  $("answer").value = s.answer;
+  setText($("pos"), `${s.category}: ${at + 1} z ${list.length}`);
+  $("prev").disabled = at === 0;
+  $("skip").disabled = at === list.length - 1;
+  if(matchMedia("(pointer:fine)").matches) $("answer").focus();
+}
+$("cat").onchange = $("only").onchange = () => { say(""); filter(); };
+$("prev").onclick = () => { at--; say(""); show(); };
+$("skip").onclick = () => { at++; say(""); show(); };
+let saving = false;
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if(saving) return;
+  saving = true;
+  const s = list[at];
+  try{
+    const r = await fetch("/api/host/sign", {method:"POST", body:new URLSearchParams({category:s.category, name:s.name, answer:$("answer").value})});
+    const d = await r.json();
+    if(!r.ok) say(d.error || "Nie udało się zapisać.", true);
+    else{
+      Object.assign(s, d);
+      drawCategories();
+      say("Zapisano: " + d.answer);
+      if(at < list.length - 1) at++;
+      else if($("only").checked){ filter(); saving = false; return; }
+      show();
+    }
+  }catch(err){ say("Brak połączenia z serwerem.", true); }
+  saving = false;
+};
+(async () => {
+  try{
+    const r = await fetch("/api/host/slides", {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    all = await r.json(); drawCategories(); filter();
+  }catch(e){ say("Nie udało się wczytać slajdów. Odśwież stronę.", true); }
+})();
+</script>
+{% endblock %}

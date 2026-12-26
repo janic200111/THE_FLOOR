@@ -1,0 +1,17 @@
+# Dane prywatne i stan gry
+settings.json
+session.json
+host_key.txt
+static/slides/def.jpg
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Pobierane lub tworzone przez skrypty
+models/
+slides_original/
+pages_jpg/

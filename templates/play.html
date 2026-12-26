@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}The Floor – {{ player.name }}{% endblock %}
+{% block content %}
+<style>
+  body{ --me:{{ player.color }}; }
+  .app{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; gap:14px;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .top{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 14px;
+    background:var(--me); color:var(--ink); border-radius:6px; font-size:22px; }
+  .top b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .top span{ white-space:nowrap; }
+  .msg{ text-align:center; padding:6px 4px; }
+  .msg h1{ font-size:42px; line-height:1; overflow-wrap:anywhere; }
+  .msg p{ color:var(--muted); font-size:21px; margin-top:6px; }
+
+  .duel{ flex:1; display:flex; flex-direction:column; gap:12px; }
+  .clock{ text-align:center; font-size:110px; line-height:.9; font-weight:800; }
+  .clock.low{ color:var(--bad); }
+  .btns{ flex:1; display:grid; gap:12px; grid-template:3fr 1.2fr / 1fr 1fr; min-height:300px; }
+  .btns button{ border-radius:8px; color:var(--ink); font-size:30px; font-weight:800; line-height:1; }
+  .btns small{ display:block; font-size:19px; font-weight:600; margin-top:6px; }
+  .btns button:active:enabled{ transform:scale(.98); }
+  .btns button:disabled{ background:var(--tile) !important; color:#8f85c4; }
+  #answer{ grid-column:1/-1; background:var(--ok); font-size:clamp(44px,14vw,76px); }
+  #pass{ background:var(--bad); }
+  #boost{ background:var(--lemon); }
+  .myturn .msg{ background:var(--me); color:var(--ink); border-radius:6px; padding:12px; }
+  .myturn .msg p{ color:inherit; }
+
+  .cats{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cats button{ background:var(--tile2); border-radius:6px; padding:10px; min-height:76px; font-size:21px; line-height:1.1; }
+  .cats button:active{ background:var(--me); color:var(--ink); }
+
+  .rank li{ display:grid; grid-template-columns:2ch 1fr auto; gap:12px; align-items:center;
+    padding:11px 14px; border-left:8px solid var(--c); background:var(--tile); margin-bottom:4px; font-size:22px; }
+  .rank li.me{ background:var(--tile2); }
+  .rank li span:nth-child(2){ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+
+<main class="app" id="app">
+  <div class="top"><b>{{ player.name }}</b><span class="num" id="score"></span></div>
+  <div class="msg" role="status"><h1 id="title">Łączenie…</h1><p id="sub"></p></div>
+
+  <section class="duel" id="duel" hidden>
+    <div class="clock num" id="clock"></div>
+    <div class="btns">
+      <button id="answer" onclick="act('answer')">Wiem!</button>
+      <button id="pass" onclick="act('pass')">Pas<small>−{{ '%g' % rules.pass_penalty }} s</small></button>
+      <button id="boost" onclick="act('boost')">Dogrywka<small id="boostInfo"></small></button>
+    </div>
+  </section>
+  <section class="cats" id="cats" hidden></section>
+  <ol class="rank" id="rank" hidden></ol>
+</main>
+
+<script>
+  let busy = false, catKey = "", rankKey = "";
+
+  function message(st, me, name){
+    const inDuel = st.seats.includes(st.me);
+    switch(st.phase){
+      case "LOBBY": return ["Jesteś w grze", "Czekamy, aż host zacznie turniej"];
+      case "FINISHED": return [me.rank === 1 ? "Wygrywasz turniej!" : "Koniec turnieju", `Twoje miejsce: ${me.rank}`];
+      case "DUEL_OVER":
+        if(st.result && st.result.winner === st.me) return ["Pole jest Twoje!", "Grasz dalej i wybierasz kolejną kategorię"];
+        if(st.result && st.result.loser === st.me) return ["Tym razem nie", "Wracasz do kolejki"];
+        break;
+      case "CATEGORY_SELECT":
+        if(st.chooses) return ["Wybierz kategorię", "Zaczyna " + name(st.seats[1])];
+        if(inDuel) return ["Twój pojedynek!", name(st.seats[0]) + " wybiera kategorię"];
+        break;
+      case "COUNTDOWN":
+        if(inDuel) return [st.category, st.turn === st.me ? "Zaczynasz!" : "Zaczyna " + name(st.turn)];
+        break;
+      case "PLAY":
+        if(inDuel && st.turn === st.me) return st.pending ? ["Mów!", "Host ocenia odpowiedź"] : ["Twoja kolej", st.category];
+        if(inDuel) return ["Uwaga", "Teraz odpowiada " + name(st.turn)];
+        break;
+    }
+    if(st.next === st.me) return ["Grasz następny", "Przygotuj się"];
+    if(st.queue_pos) return ["Czekasz w kolejce", `Pozycja ${st.queue_pos}`];
+    return ["Patrz na ekran", ""];
+  }
+
+  function render(st){
+    const me = st.ranking.find(r => r.pid === st.me);
+    const name = pid => (st.ranking.find(r => r.pid === pid) || {name:"?"}).name;
+    const inPlay = ["PLAY", "COUNTDOWN"].includes(st.phase) && st.seats.includes(st.me);
+    const canPlay = st.phase === "PLAY" && st.turn === st.me && !st.pending;
+    const [title, sub] = message(st, me, name);
+
+    setText($("title"), title);
+    setText($("sub"), sub);
+    setText($("score"), `${me.points} pkt, ${me.rank}. miejsce`);
+    $("app").classList.toggle("myturn", canPlay || st.chooses);
+
+    $("duel").hidden = !inPlay;
+    if(inPlay){
+      const t = st.time_left[st.me];
+      setText($("clock"), t);
+      $("clock").classList.toggle("low", t <= 10);
+      $("answer").disabled = $("pass").disabled = !canPlay || busy;
+      $("boost").disabled = !canPlay || busy || !me.boosts;
+      setText($("boostInfo"), me.boosts ? `+{{ '%g' % rules.boost_time }} s, masz ${me.boosts}` : "brak");
+    }
+
+    $("cats").hidden = !st.chooses;
+    const ck = JSON.stringify(st.categories);
+    if(ck !== catKey){
+      catKey = ck;
+      $("cats").replaceChildren(...st.categories.map(c => {
+        const b = el("button", "", c);
+        b.onclick = () => act("choose", {category:c});
+        return b;
+      }));
+    }
+
+    $("rank").hidden = inPlay || st.chooses;
+    const rk = JSON.stringify(st.ranking.map(r => [r.pid, r.points]));
+    if(rk !== rankKey){
+      rankKey = rk;
+      $("rank").replaceChildren(...st.ranking.map(r => {
+        const li = el("li", r.pid === st.me ? "me" : "", el("span", "num", r.rank), el("span", "", r.name), el("b", "num", r.points));
+        li.style.setProperty("--c", r.color);
+        return li;
+      }));
+    }
+  }
+
+  async function call(path, data){
+    const r = await fetch(path, {method:"POST", body:new URLSearchParams(data || {}), signal:AbortSignal.timeout?.(4000)});
+    if(r.status === 403){ location.href = "/join"; return; }
+    if(r.ok) render(await r.json());     // 409 = ruch spóźniony, stan odświeży kolejne zapytanie
+    else if(r.status !== 409) throw new Error(r.status);
+  }
+  async function refresh(){
+    try{ await call("/api/me", {away:document.hidden}); }
+    catch(e){ setText($("title"), "Brak połączenia"); setText($("sub"), "Sprawdź Wi-Fi"); $("duel").hidden = $("cats").hidden = true; }
+  }
+  async function act(action, data){
+    if(busy) return;
+    busy = true;
+    for(const b of document.querySelectorAll(".btns button")) b.disabled = true;
+    if(navigator.vibrate) navigator.vibrate(40);
+    try{ await call("/api/me/" + action, data); }catch(e){}
+    busy = false;
+    refresh();
+  }
+  async function loop(){ await refresh(); setTimeout(loop, 500); }
+  loop();
+  // Po wyjściu ze strony nick od razu zwalnia się do powrotu, np. w innej przeglądarce
+  const leave = () => navigator.sendBeacon("/api/me", new URLSearchParams({away:true}));
+  document.addEventListener("visibilitychange", () => document.hidden ? leave() : refresh());
+  window.addEventListener("pagehide", leave);
+</script>
+{% endblock %}

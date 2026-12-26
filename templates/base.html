@@ -2,8 +2,51 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{% block title %}LAN{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="theme-color" content="#140f33"/>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23f6e94b' d='M0 0h4v4H0zM4 4h4v4H4z'/%3E%3Cpath fill='%233cc8ff' d='M4 0h4v4H4zM0 4h4v4H0z'/%3E%3C/svg%3E"/>
+  <title>{% block title %}The Floor{% endblock %}</title>
+  <style>
+    @font-face{ font-family:"Barlow Condensed"; font-weight:600; font-display:swap; src:url(/static/fonts/BarlowCondensed-SemiBold.ttf); }
+    @font-face{ font-family:"Barlow Condensed"; font-weight:800; font-display:swap; src:url(/static/fonts/BarlowCondensed-ExtraBold.ttf); }
+    :root{
+      color-scheme:dark;
+      --stage:#140f33; --tile:#241c57; --tile2:#33297a; --seam:#0c0822;
+      --txt:#fff; --muted:#bcb3ea; --lemon:#f6e94b; --ink:#120c2b;
+      --ok:#3fd67a; --bad:#ff5468;
+      --display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
+    }
+    *{ box-sizing:border-box; }
+    [hidden]{ display:none !important; }
+    body{ margin:0; min-height:100vh; min-height:100dvh; background:var(--stage); color:var(--txt);
+      font:600 19px/1.35 var(--display); letter-spacing:.01em; }
+    h1,h2,h3,p,ol,ul{ margin:0; padding:0; }
+    ol,ul{ list-style:none; }
+    h1,h2,h3,b{ font-weight:800; }
+    button,input{ font:inherit; color:inherit; letter-spacing:inherit; }
+    button{ cursor:pointer; border:0; }
+    button:disabled{ cursor:default; }
+    :focus-visible{ outline:4px solid var(--lemon); outline-offset:3px; }
+    input:not([type=checkbox]){ width:100%; padding:12px 14px; border-radius:6px; border:2px solid var(--tile2); background:var(--seam); }
+    .cta{ background:var(--lemon); color:var(--ink); font-weight:800; border-radius:6px; padding:14px 28px; font-size:24px; }
+    .cta:disabled{ background:var(--tile2); color:var(--muted); }
+    .error{ color:#ffa3ae; }
+    .num{ font-variant-numeric:tabular-nums; }
+    @media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none !important; transition:none !important; } }
+  </style>
+  <script>
+    /* Tworzy element. Treść zawsze jako tekst, więc nick nie wstrzyknie HTML-a. */
+    function el(tag, cls, ...kids){
+      const e = document.createElement(tag);
+      if(cls) e.className = cls;
+      e.append(...kids.filter(k => k !== null && k !== undefined).map(k => k instanceof Node ? k : String(k)));
+      return e;
+    }
+    const $ = id => document.getElementById(id);
+    const setText = (e, t) => { t = String(t); if(e.textContent !== t) e.textContent = t; };
+    const plural = (n, one, few, many) =>
+      n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? few : many;
+  </script>
 </head>
 <body>
   {% block content %}{% endblock %}

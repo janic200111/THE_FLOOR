@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}The Floor – prowadzący{% endblock %}
+
+{% block content %}
+<style>
+  main{ max-width:560px; margin:0 auto; padding:16px 16px 28px; min-height:100dvh; display:flex; flex-direction:column; gap:16px; }
+  h1{ font-size:34px; line-height:1; }
+  h2{ font-size:24px; line-height:1.1; margin-bottom:8px; }
+  a{ color:var(--lemon); }
+  .muted{ color:var(--muted); }
+  .checks li{ display:flex; gap:12px; padding:12px 14px; background:var(--tile); border-left:8px solid var(--bad); margin-bottom:4px; }
+  .checks li.ok{ border-color:var(--ok); }
+  .checks li.info{ border-color:var(--muted); }
+  .rules li{ padding:9px 0; border-bottom:2px solid var(--tile); }
+  .cta{ width:100%; }
+  #play{ flex:1; display:flex; flex-direction:column; gap:14px; }
+  #slide{ width:100%; height:32dvh; object-fit:contain; background:var(--seam); border-radius:8px; }
+  .answer{ background:var(--lemon); color:var(--ink); border-radius:8px; padding:16px; text-align:center; font-size:40px; line-height:1.05; font-weight:800; overflow-wrap:anywhere; }
+  .answer.none{ background:var(--tile); color:var(--muted); font-size:24px; }
+  .turn{ font-size:26px; line-height:1.15; text-align:center; min-height:2.3em; }
+  .judge{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:auto; }
+  .judge button{ min-height:96px; border-radius:8px; font-size:34px; font-weight:800; color:var(--ink); }
+  #yes{ background:var(--ok); } #no{ background:var(--bad); }
+  .judge button:disabled{ background:var(--tile); color:var(--muted); }
+  .status{ font-size:34px; line-height:1.1; font-weight:800; overflow-wrap:anywhere; }
+</style>
+<main>
+  <h1>Prowadzący</h1>
+  <p class="error" id="err" role="alert" hidden></p>
+
+  <section id="lobby" hidden>
+    <h2>Przed startem</h2>
+    <ul class="checks" id="checks"></ul>
+    <h2 style="margin-top:20px">Co musisz wiedzieć</h2>
+    <ul class="rules">
+      <li>Gracz naciska „Wiem!” i mówi na głos. Wtedy czas staje, a Ty klikasz Dobrze albo Źle.</li>
+      <li>Dobrze: tura przechodzi na rywala. Źle: gracz próbuje dalej na tym samym slajdzie, a czas znów płynie.</li>
+      <li>Pas zmienia slajd i kosztuje {{ rules.pass_penalty }} s. Dogrywka dodaje {{ rules.boost_time }} s.</li>
+      <li>Każdy ma {{ rules.duel_time }} s na pojedynek. Kto wyczerpie czas, przegrywa.</li>
+      <li>Zwycięzca zajmuje pole, gra dalej i wybiera kategorię na swoim telefonie. Zaczyna rywal.</li>
+      <li>Ustal przed grą, czy zaliczasz odpowiedzi niepełne, np. „pies” zamiast rasy albo samo nazwisko.</li>
+      <li>Gdy gracz, który ma ruch, straci połączenie, czas staje sam.</li>
+      <li>Kliknij raz gdziekolwiek na dużym ekranie, bo inaczej przeglądarka nie włączy dźwięków.</li>
+      <li>Wyłącz w swoim telefonie automatyczną blokadę ekranu.</li>
+    </ul>
+    <button class="cta" id="start" style="margin-top:20px">Zacznij turniej</button>
+  </section>
+
+  <section id="play" hidden>
+    <p class="muted" id="info"></p>
+    <img id="slide" alt="Bieżący slajd">
+    <div class="answer" id="answer"></div>
+    <p class="turn" id="turn"></p>
+    <div class="judge"><button id="no">Źle</button><button id="yes">Dobrze</button></div>
+  </section>
+
+  <section id="other" hidden>
+    <p class="status" id="status"></p>
+    <button class="cta" id="next" style="margin-top:20px" hidden></button>
+  </section>
+</main>
+<script>
+let slides = null, net = null, busy = false, shown = null;
+function error(t){ $("err").hidden = !t; setText($("err"), t || ""); }
+
+async function post(action){
+  if(busy) return;
+  busy = true;
+  try{
+    const r = await fetch("/api/host/do/" + action, {method:"POST"}), d = await r.json();
+    if(r.ok){ render(d); error(""); } else error(d.error || "Nie udało się.");
+  }catch(e){ error("Brak połączenia z serwerem."); }
+  busy = false;
+}
+for(const [id, action] of [["yes","accept"],["no","reject"],["start","start"],["next","next"]]) $(id).onclick = () => post(action);
+
+function renderLobby(st){
+  const on = st.ranking.filter(p => p.online).length, left = slides ? slides.filter(s => !s.answer).length : 0;
+  const link = el("a", "", "Podpisz teraz"); link.href = "/host/sign";
+  const items = [
+    ["ok", "Ten telefon jest połączony z grą."],
+    [net.wifi_ssid ? "ok" : "", net.wifi_ssid ? `Kod Wi-Fi jest gotowy: ${net.wifi_ssid}.` : "Nie ma kodu Wi-Fi. Ustaw sieć na komputerze: „Wi-Fi i adres”."],
+    [on >= 2 ? "ok" : "", `Gracze w grze: ${on}` + (on < 2 ? ". Potrzeba co najmniej 2." : ".")],
+    [left ? "info" : "ok", left ? `Slajdy bez odpowiedzi: ${left} z ${slides.length}. ` : "Wszystkie slajdy mają odpowiedzi.", left ? link : null],
+    ["info", `Pól na podłodze: ${st.board.length}. Tyle pojedynków trwa pełny turniej, ale na komputerze możesz go zakończyć wcześniej.`],
+  ];
+  const key = JSON.stringify(items.map(i => i.slice(0, 2)));
+  if(key !== shown){ shown = key; $("checks").replaceChildren(...items.map(([c, t, a]) => el("li", c, el("span", "", t, a)))); }
+  $("start").disabled = on < 2;
+}
+
+function render(st){
+  const name = pid => st.ranking.find(p => p.pid === pid)?.name ?? "?";
+  const phase = st.phase, playing = phase === "PLAY";
+  $("lobby").hidden = phase !== "LOBBY";
+  $("play").hidden = !playing;
+  $("other").hidden = playing || phase === "LOBBY";
+  if(phase === "LOBBY") return renderLobby(st);
+  if(playing){
+    if($("slide").getAttribute("src") !== st.slide) $("slide").src = st.slide;
+    setText($("info"), `${st.category}, slajd ${st.slide_index + 1} z ${st.slides_total}`);
+    setText($("answer"), st.answer || "Ten slajd nie ma podpisu");
+    $("answer").classList.toggle("none", !st.answer);
+    setText($("turn"), st.paused ? "Pauza: gracz stracił połączenie" : st.pending ? `${name(st.turn)} odpowiada. Zaliczasz?` : `Gra ${name(st.turn)}, zostało ${st.time_left[st.turn]} s`);
+    $("yes").disabled = $("no").disabled = !st.pending;
+    return;
+  }
+  const free = st.board.some(b => !b.owner);
+  setText($("status"), phase === "CATEGORY_SELECT" ? `${name(st.seats[0])} wybiera kategorię`
+    : phase === "COUNTDOWN" ? `${st.category}. Zaraz start.`
+    : phase === "FINISHED" ? "Koniec turnieju. Podium jest na dużym ekranie."
+    : st.result ? `Wygrywa ${name(st.result.winner)}` : "Pojedynek odwołany");
+  $("next").hidden = phase !== "DUEL_OVER";
+  setText($("next"), !free ? "Pokaż podium" : st.next ? "Następny rywal: " + name(st.next) : "Czekamy na rywala");
+  $("next").disabled = free && !st.next;
+}
+
+const get = async url => {
+  const r = await fetch(url, {cache:"no-store", signal:AbortSignal.timeout(5000)});
+  if(r.status === 403){ location.reload(); }
+  if(!r.ok) throw new Error(r.status);
+  return r.json();
+};
+let round = 0;
+async function loop(){
+  try{
+    const st = await get("/api/host/state");
+    if(!net || (st.phase === "LOBBY" && round++ % 10 === 0)) net = await get("/api/host/settings");
+    if(!slides) slides = await get("/api/host/slides");
+    if(!busy) render(st);
+    if($("err").textContent.startsWith("Brak połączenia")) error("");
+  }catch(e){ error("Brak połączenia z serwerem."); }
+  setTimeout(loop, 400);
+}
+loop();
+</script>
+{% endblock %}
