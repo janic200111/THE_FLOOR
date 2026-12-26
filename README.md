@@ -30,6 +30,7 @@ Jeśli telefony nie mogą się połączyć, sprawdź, czy zapora Windows przepus
 ## Zasady
 
 - Podłoga składa się z pól, a każde pole to kategoria.
+- Przed każdym pojedynkiem gra losuje 4 wolne kategorie, a gracz wybiera jedną z nich.
 - W pojedynku każdy ma 60 s, a czas płynie tylko w jego turze. Zaczyna rywal osoby, która wybrała kategorię.
 - Dobra odpowiedź przekazuje turę. Po złej gracz próbuje dalej na tym samym slajdzie. Pas zmienia slajd i kosztuje 5 s.
 - Przegrywa ten, komu skończy się czas. Jeśli skończą się slajdy, wygrywa ten, komu zostało go więcej.
@@ -63,6 +64,8 @@ Nowe kategorie (zdjęcia z Wikimedia Commons i emoji) tworzy skrypt `fetch_slide
 python fetch_slides.py
 python fetch_slides.py --only "Rasy psów"
 ```
+
+Kategoria „Narządy (kształty)” to sylwetki robione z przezroczystych ilustracji (`SILHOUETTES`). „Seriale” to kadry ze zwiastunów z YouTube wybrane ręcznie, więc skrypt ich nie odtworzy, a prawa do nich mają producenci. Dlatego nie ma ich w repozytorium.
 
 W tych kategoriach nazwa pliku jest odpowiedzią. Autorzy i licencje zdjęć są w `ZRODLA_ZDJEC.csv`. Zachowaj ten plik, jeśli będziesz udostępniać grę dalej.
 

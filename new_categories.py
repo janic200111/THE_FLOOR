@@ -236,6 +236,57 @@ WIKI = {k: _pairs(v) for k, v in {
         Maciej Stuhr=pl:Maciej Stuhr; Borys Szyc=pl:Borys Szyc; Tomasz Karolak=pl:Tomasz Karolak; Tomasz Kot=pl:Tomasz Kot; Piotr Adamczyk=pl:Piotr Adamczyk (aktor);
         Robert Więckiewicz=pl:Robert Więckiewicz; Andrzej Grabowski=pl:Andrzej Grabowski (aktor); Krystyna Janda=pl:Krystyna Janda; Małgorzata Kożuchowska=pl:Małgorzata Kożuchowska; Joanna Kulig=pl:Joanna Kulig;
         Agnieszka Dygant=pl:Agnieszka Dygant""",
+    "Zabawki i gry": """
+        klocki LEGO=Lego; kostka Rubika=Rubik's Cube; pluszowy miś=Teddy bear; lalka Barbie=Barbie; jojo=Yo-yo; bączek=Spinning top; puzzle=Jigsaw puzzle;
+        szachy=Chess; warcaby=Draughts; domino=Dominoes; Monopoly=Monopoly (game); Scrabble=Scrabble; Jenga=Jenga; chińczyk=Mensch ärgere Dich nicht;
+        karty do gry=Playing card; kości do gry=Dice; hulajnoga=Kick scooter; hula-hoop=Hula hoop; skakanka=Skipping rope; latawiec=Kite;
+        frisbee=Frisbee; fidget spinner=Fidget spinner; koń na biegunach=Rocking horse; domek dla lalek=Dollhouse; matrioszka=Matryoshka doll; Tamagotchi=Tamagotchi;
+        Furby=Furby; Game Boy=Game Boy; rzutki=Darts; bumerang=Boomerang; kulki szklane=Marble (toy); sprężyna Slinky=Slinky; piłkarzyki=Table football;
+        tryktrak backgammon=Backgammon; kalejdoskop=Kaleidoscope; mahjong=Mahjong; proca=Slingshot; kolejka elektryczna=Rail transport modelling""",
+    "Fast food i dania świata": """
+        hamburger=Hamburger; hot dog=Hot dog; frytki=French fries; pizza=Pizza; kebab=pl:Kebab; nuggetsy=Chicken nugget; tortilla burrito=Burrito; taco=Taco;
+        nachos=Nachos; quesadilla=Quesadilla; sushi=Sushi; ramen=Ramen; pad thai=Pad thai; pho=Pho; sajgonki=Spring roll; curry=Curry; samosa=Samosa; falafel=Falafel;
+        hummus=Hummus; paella=Paella; gazpacho=Gazpacho; fish and chips=Fish and chips; musaka=Moussaka; suwlaki=Souvlaki; sałatka grecka=Greek salad;
+        lasagne=Lasagna; risotto=Risotto; carpaccio=Carpaccio; fondue=Fondue; ratatouille=Ratatouille; kuskus=Couscous; kimchi=Kimchi; tempura=Tempura;
+        krążki cebulowe=Onion ring; popcorn=Popcorn;  szakszuka=Shakshouka; onigiri=Onigiri""",
+    "Makarony i pieczywo": """
+        spaghetti=Spaghetti; penne=Penne; fusilli świderki=Fusilli; farfalle kokardki=Farfalle; tagliatelle=Tagliatelle;  ravioli=Ravioli;
+        tortellini=Tortellini; gnocchi=Gnocchi; conchiglie muszelki=Conchiglie; rigatoni=Rigatoni; cannelloni=Cannelloni; orzo=Orzo; orecchiette uszka=Orecchiette;
+        makaron kolanka=Macaroni; makaron ryżowy=Rice noodles; makaron udon=Udon; makaron soba=Soba; bagietka=Baguette; ciabatta=Ciabatta; focaccia=Focaccia; pita=Pita; naan=Naan;
+        bajgiel=Bagel; chałka=Challah; precel=Pretzel; chleb razowy=Rye bread; chleb tostowy=Sliced bread; maca=Matzo; pumpernikiel=Pumpernickel; grissini paluszki=Breadstick;
+        tortilla=Tortilla; kajzerka=Kaiser roll; grzanki=Crouton; podpłomyk lawasz=Lavash""",
+    "Zamki i pałace w Polsce": """
+        Malbork=Malbork Castle; Wawel=Wawel Castle; Zamek Królewski w Warszawie=Royal Castle, Warsaw; Wilanów=Wilanów Palace; Książ=Książ; Moszna=Moszna Castle;
+        Łańcut=Łańcut Castle; Pałac na Wyspie (Łazienki)=Łazienki Palace; Czocha=Czocha Castle; Niedzica=Niedzica Castle; Ogrodzieniec=Ogrodzieniec Castle; Krzyżtopór=Krzyżtopór;
+        Kórnik=Kórnik Castle; Gołuchów=Gołuchów Castle; Rogalin=pl:Pałac w Rogalinie; Pieskowa Skała=Pieskowa Skała; Krasiczyn=Krasiczyn Castle; Baranów Sandomierski=Baranów Sandomierski Castle;
+        Nieborów=pl:Pałac w Nieborowie; Pszczyna=pl:Zamek w Pszczynie; Chęciny=pl:Zamek Królewski w Chęcinach; Chojnik=Chojnik Castle; Bolków=pl:Zamek Bolków; Lublin=Lublin Castle;
+        Gniew=pl:Zamek w Gniewie; Kwidzyn=pl:Zamek w Kwidzynie;  Zamek Książąt Pomorskich w Szczecinie=Ducal Castle, Szczecin; Bobolice=pl:Zamek w Bobolicach;
+        Czorsztyn=pl:Zamek w Czorsztynie; Pałac Branickich w Białymstoku=Branicki Palace, Białystok; Pałac Kultury i Nauki=Palace of Culture and Science; Kozłówka=Kozłówka Palace;
+        Lidzbark Warmiński=Lidzbark Castle; Bytów=pl:Zamek w Bytowie; Janowiec=pl:Zamek w Janowcu;  Ojców=pl:Zamek w Ojcowie""",
+    "Stolice": """
+        Paryż=Paris; Londyn=London; Rzym=Rome; Berlin=Berlin; Madryt=Madrid; Lizbona=Lisbon; Praga=Prague; Budapeszt=Budapest; Wiedeń=Vienna; Ateny=Athens; Moskwa=Moscow; Kijów=Kyiv;
+        Wilno=Vilnius; Ryga=Riga; Tallinn=Tallinn; Sztokholm=Stockholm; Kopenhaga=Copenhagen; Oslo=Oslo; Helsinki=Helsinki; Reykjavik=Reykjavík; Amsterdam=Amsterdam; Bruksela=Brussels;
+        Dublin=Dublin; Waszyngton=Washington, D.C.; Tokio=Tokyo; Pekin=Beijing; Seul=Seoul; Bangkok=Bangkok; Kair=Cairo; Hawana=Havana; Buenos Aires=Buenos Aires; Brasília=Brasília;
+        Kuala Lumpur=Kuala Lumpur; Abu Zabi=Abu Dhabi; Jerozolima=Jerusalem; Bratysława=Bratislava; Meksyk=Mexico City; Watykan=Vatican City; Valletta=Valletta; Singapur=Marina Bay, Singapore""",
+    "Mitologia": """
+        Zeus=Zeus; Posejdon=Poseidon;  Atena=Athena; Afrodyta=Aphrodite; Apollo=Apollo; Artemida=Artemis; Ares=Ares; Hermes=Hermes; Dionizos=Dionysus; Herakles=Heracles;
+        Meduza=Medusa; Minotaur=Minotaur; Cerber=Cerberus; Pegaz=Pegasus; centaur=Centaur; cyklop Polifem=Polyphemus; Hydra=Lernaean Hydra; Ikar=Icarus; Syzyf=Sisyphus; Prometeusz=Prometheus Bound (Rubens);
+        Atlas=Atlas (mythology); syreny=Siren (mythology); Narcyz=Narcissus (mythology);  Eros Kupidyn=Cupid; Sfinks=Great Sphinx of Giza; Anubis=Anubis; Horus=Horus; Ra=Ra; Ozyrys=Osiris; Bastet=Bastet;
+        Thor=Thor; Odyn=Huginn and Muninn; Loki=Loki; koń trojański=Trojan Horse; Chimera=Chimera (mythology); Pandora=Pandora;  satyr=Satyr; Gryf=Griffin; Feniks=Phoenix (mythology);
+        Romulus i Remus=Capitoline Wolf; Ganeśa=Ganesha; Śiwa=Shiva""",
+    "Zagraniczni muzycy": """
+        Michael Jackson=Michael Jackson; Madonna=Madonna; Elvis Presley=Elvis Presley; Freddie Mercury=Freddie Mercury; David Bowie=David Bowie; Elton John=Elton John; Beyoncé=Beyoncé; Rihanna=Rihanna;
+        Lady Gaga=Lady Gaga; Taylor Swift=Taylor Swift; Adele=Adele; Ed Sheeran=Ed Sheeran; Justin Bieber=Justin Bieber; Shakira=Shakira; Eminem=Eminem; Snoop Dogg=Snoop Dogg; 
+        Bob Marley=Bob Marley; Whitney Houston=Whitney Houston; Tina Turner=Tina Turner; Amy Winehouse=Amy Winehouse; Billie Eilish=Billie Eilish; Dua Lipa=Dua Lipa; Harry Styles=Harry Styles; Bruno Mars=Bruno Mars;
+        Ariana Grande=Ariana Grande; Katy Perry=Katy Perry; Britney Spears=Britney Spears; Jennifer Lopez=Jennifer Lopez; Céline Dion=Celine Dion; Mick Jagger=Mick Jagger; Paul McCartney=Paul McCartney; John Lennon=John Lennon;
+        Jimi Hendrix=Jimi Hendrix; Ozzy Osbourne=Ozzy Osbourne; Bono=Bono; Sting=Sting (musician); Frank Sinatra=Frank Sinatra;  The Beatles=The Beatles; Coldplay=Coldplay; Kiss=Kiss (band)""",
+    "PRL": """
+        saturator=pl:Saturator; syfon=pl:Syfon (naczynie); pralka Frania=pl:Frania; Fiat 126p=Fiat 126; Syrena=FSO Syrena; Warszawa=FSO Warszawa; Żuk=FSC Żuk; Nysa=pl:ZSD Nysa; autobus Jelcz (ogórek)=pl:Jelcz 043;
+         motorower Komar=pl:Komar (motorower); motorynka=pl:Romet Pony; WSK=pl:WSK (motocykl); rower Wigry=pl:Wigry 3; kartki na żywność=pl:Reglamentacja towarów w PRL; meblościanka=pl:Meblościanka;
+        blok z wielkiej płyty=pl:Wielka płyta;   Bambino (gramofon)=pl:Bambino (gramofon); radio Kasprzak=pl:Kasprzak (magnetofon); ZOMO=ZOMO; 
+        wyrób czekoladopodobny=pl:Wyrób czekoladopodobny; oranżada=pl:Oranżada; Ptasie mleczko=Ptasie mleczko;  
+        Edward Gierek=Edward Gierek; Wojciech Jaruzelski=Wojciech Jaruzelski; Władysław Gomułka=Władysław Gomułka; trzepak=pl:Trzepak; Ursus=pl:Ursus C-330; paprykarz szczeciński=pl:Paprykarz szczeciński;
+         telewizor Rubin=pl:Rubin (telewizor);   maszyna do pisania Łucznik=pl:Łucznik; aparat Smiena=Smena (camera)""",
 }.items()}
 
 _FLAGS = _pairs("""
@@ -436,12 +487,70 @@ FILES = {
         'pietruszka': 'Petersilie Kraus.jpg',
         'szczypiorek': 'Cocinando.jpg',
     },
+    'Zabawki i gry': {
+        'klocki LEGO': '2025-12-01 19 38 23 A giant lego fort within Kids Empire Warminster in Warminster Township, Bucks County, Pennsylvania.jpg',
+        'lalka Barbie': 'Barbie Doll Display at Barbie Expo Les Cours Mont-Royal.jpg',
+        'Furby': '1998 Furby yayyyy.jpg',
+        'Jenga': '2012-06-23 A human size jenga tower.jpg',
+        'hulajnoga': 'Monopatin celeste.JPG',
+    },
+    'Fast food i dania świata': {
+        'popcorn': '0842Malolos Historic Town Center Bulacan Landmarks 01.jpg',
+    },
+    'Makarony i pieczywo': {
+        'fusilli świderki': '(Pasta) by David Adam Kess (pic.1).jpg',
+        'maca': '3matzot.jpg',
+    },
+    'Stolice': {
+        'Watykan': '078PzaSPietro.jpg',
+        'Helsinki': 'Dom in Helsinki 01.jpg',
+        'Kijów': '17-07-02-Maidan Nezalezhnosti RR74346.jpg',
+    },
+    'Mitologia': {
+        'Meduza': 'Medusa by Caravaggio.jpg',
+        'koń trojański': 'Tr can trpf.jpg',
+        'Ikar': 'Draper Herbert James Mourning for Icarus.jpg',
+    },
+    'Zagraniczni muzycy': {
+        'David Bowie': 'David Bowie (1987).jpg',
+    },
+    'PRL': {
+        'syfon': 'Vashon Island Coffee Roasterie - old siphon 01.jpg',
+        'radio Kasprzak': 'Kasprzak RM 222 Unitra.jpg',
+        'maszyna do pisania Łucznik': 'Maszyna do pisania Łucznik 1304.JPG',
+        'ZOMO': 'Stan wojenny w Polsce - 1981-1983 - 09.JPG',
+    },
     "Flagi państw": {a: f"Flag of {c}.svg" for a, c in _FLAGS.items()},
     "Znaki drogowe": {a: f"Znak {c}.svg" for a, c in _SIGNS.items()},
     "Herby polskich miast": {m: f"POL {m} COA.svg" for m in _ARMS},
 }
 
+# odpowiedź -> ilustracja z przezroczystym tłem, z której powstaje czarna sylwetka
+SILHOUETTES = {
+    'Narządy (kształty)': {
+        'mózg': '201405 cerebrum.png', 'serce': '201405 heart.png', 'płuca': '201405 lung.png', 'wątroba': '201405 liver.png',
+        'żołądek': '201405 stomach.png', 'nerki': '201405 kidney.png', 'trzustka': '201405 pancreas.png', 'śledziona': '201405 spleen.png',
+        'jelita': '201405 intestines.png', 'jelito grube': '201405 colon.png', 'pęcherz moczowy': '201405 bladder.png', 'macica': '201405 uterus.png',
+        'tarczyca': '201405 thyroid gland.png', 'grasica': '201405 thymus.png', 'kość': '201405 bone.png', 'kręgosłup': '201405 spinal.png',
+        'oko': 'Eye.svg', 'czaszka': 'Detailed skull line art.svg',
+    },
+}
+
 EMOJI = {
+    "Emoji - książki": {
+        "Mały Książę (Antoine de Saint-Exupéry)": "🤴🌹🦊", "Pan Tadeusz (Adam Mickiewicz)": "🐻📯🍄⚔🌾", "Lalka (Bolesław Prus)": "🎎🏬💔",
+        "Quo vadis (Henryk Sienkiewicz)": "❓🚶✝🔥🏛", "Krzyżacy (Henryk Sienkiewicz)": "✝🛡⚔🏰", "W pustyni i w puszczy (Henryk Sienkiewicz)": "👦👧🏜🌴🐘",
+        "Chłopi (Władysław Reymont)": "👨‍🌾🌾🐄🍂", "Balladyna (Juliusz Słowacki)": "👭🍓🔪👑⚡", "Zemsta (Aleksander Fredro)": "🧱😡👴👴💒",
+        "Solaris (Stanisław Lem)": "👨‍🚀🪐🌊🧠", "Wiedźmin (Andrzej Sapkowski)": "🐺⚔⚔👹💰", "Akademia Pana Kleksa (Jan Brzechwa)": "🏫👨‍🏫🎩🐦",
+        "Lokomotywa (Julian Tuwim)": "🚂💨🥵", "Kubuś Puchatek (A. A. Milne)": "🐻🍯🐷", "Alicja w Krainie Czarów (Lewis Carroll)": "👧🐇🕳🎩🍵",
+        "Romeo i Julia (William Szekspir)": "👦💕👧☠", "Hamlet (William Szekspir)": "🤴💀❓👻", "Don Kichot (Miguel de Cervantes)": "🐴🤺💨🎡",
+        "Moby Dick (Herman Melville)": "🐋⚪🚢😡", "Stary człowiek i morze (Ernest Hemingway)": "👴🌊🎣🐟", "Zbrodnia i kara (Fiodor Dostojewski)": "🪓👵➡⛓",
+        "Folwark zwierzęcy (George Orwell)": "🐷👑🐴🐔🏚", "Rok 1984 (George Orwell)": "👁📺👨🔢", "Dracula (Bram Stoker)": "🧛🩸🏰🦇",
+        "Frankenstein (Mary Shelley)": "👨‍🔬⚡🧟", "Robinson Crusoe (Daniel Defoe)": "🚢💥🏝🧔", "W 80 dni dookoła świata (Juliusz Verne)": "🎩🌍🎈🚂📅",
+        "20 000 mil podmorskiej żeglugi (Juliusz Verne)": "🌊⬇🚢🦑", "Dziewczynka z zapałkami (Hans Christian Andersen)": "👧🔥❄😢", "Brzydkie kaczątko (Hans Christian Andersen)": "🦆😢➡🦢",
+        "Opowieść wigilijna (Charles Dickens)": "🎄👴💰👻👻👻", "Morderstwo w Orient Expressie (Agatha Christie)": "🚂🔪🕵❄", "Pies Baskerville'ów (Arthur Conan Doyle)": "🕵🐕🌫😱",
+        "Imię róży (Umberto Eco)": "📛🌹⛪📚", "Kod Leonarda da Vinci (Dan Brown)": "🔐🎨🖼⛪", "Igrzyska śmierci (Suzanne Collins)": "🏹👧🔥☠", "Charlie i fabryka czekolady (Roald Dahl)": "👦🎫🏭🍫",
+        "Przeminęło z wiatrem (Margaret Mitchell)": "💨👋👗🔥"},
     "Emoji - filmy i bajki": {
         "Król Lew": "🦁👑", "Gdzie jest Nemo": "🔍🐠", "Titanic": "🚢🧊💔", "Kevin sam w domu": "🏠👦🎄", "Shrek": "👹🧅🐴", "Spider-Man": "🕷👨",
         "Batman": "🦇👨", "Harry Potter": "🧙👦⚡", "Władca Pierścieni": "🧙💍🌋", "Gwiezdne wojny": "⭐⚔", "Park Jurajski": "🦖🏞", "Szczęki": "🦈🏊😱",

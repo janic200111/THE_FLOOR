@@ -63,6 +63,7 @@
   .tiles.dense button{ padding:3px 4px; gap:1px; font-size:clamp(13px,min(1.22vw,2.3vh),24px); line-height:1; }
   .tiles button:hover:enabled{ background:var(--lemon); color:var(--ink); }
   .tiles button.owned{ background:var(--c); color:var(--ink); }
+  .tiles button.out{ opacity:.25; }
   .tiles .owner{ font-weight:800; }
   .tiles button.fresh{ animation:claim .7s ease-out; }
   @keyframes claim{ from{ transform:scale(.2); filter:brightness(2); } }
@@ -538,12 +539,13 @@ function renderFloor(st, name){
   box.style.setProperty("--cols", Math.max(2, Math.ceil(Math.sqrt(n * 1.15))));
   box.classList.toggle("dense", n > 28);
   const owned = new Set(st.board.filter(b => b.owner).map(b => b.category));
-  box.replaceChildren(...st.board.map(({category, owner}) => {
-    const b = el("button", owner ? "owned" : "", el("span", "", category), owner ? el("span", "owner", owner.name) : null);
+  box.replaceChildren(...st.board.map(({category, owner, offered}) => {
+    const b = el("button", owner ? "owned" : offered ? "" : "out", el("span", "", category), owner ? el("span", "owner", owner.name) : null);
     if(owner){
       colored(b, owner.color); b.disabled = true;
       if(lastOwned && !lastOwned.has(category)) b.classList.add("fresh");
-    } else b.onclick = () => post("choose", {category});
+    } else if(offered) b.onclick = () => post("choose", {category});
+    else b.disabled = true;
     return b;
   }));
   lastOwned = owned;

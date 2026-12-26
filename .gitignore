@@ -4,6 +4,9 @@ session.json
 host_key.txt
 static/slides/def.jpg
 
+# Kadry ze zwiastunów, prawa mają producenci
+static/slides/Seriale/
+
 # Python
 __pycache__/
 *.pyc

@@ -28,6 +28,7 @@ class Rules:
     countdown: float = 3
     offline_after: float = 8    # tyle sekund bez sygnału = brak połączenia
     max_players: int = 24
+    offer: int = 4              # tyle losowych kategorii do wyboru przed pojedynkiem
     save_every: float = 1       # co tyle sekund zapis zegarów w trakcie pojedynku
 
     correct: int = 10           # punkty za dobrą odpowiedź
@@ -70,6 +71,7 @@ class Player:
 class Duel:
     time_left: dict
     turn: int                    # pid gracza, który odpowiada
+    offer: list = field(default_factory=list)   # wylosowane kategorie, z których wybiera gracz
     category: Optional[str] = None
     files: list = field(default_factory=list)
     index: int = 0
@@ -128,6 +130,13 @@ class Game:
 
     def free_categories(self) -> list[str]:
         return [c for c in self.categories() if c not in self.tiles]
+
+    def _draw_offer(self) -> list[str]:
+        free = [c for c in self.free_categories() if self.slides(c)]
+        return sorted(self.rng.sample(free, min(self.rules.offer, len(free))), key=str.casefold)
+
+    def offered(self) -> list[str]:
+        return self.duel.offer if self.phase == "CATEGORY_SELECT" else []
 
     def slides(self, category: str) -> list[str]:
         return sorted(f.name for f in (self.slides_dir / category).iterdir()
@@ -226,7 +235,7 @@ class Game:
         self.seats = [chooser, rival]
         self.queue = [q for q in self.queue if q not in self.seats]
         self.duel = Duel(time_left={p: self.rules.duel_time for p in self.seats}, turn=rival,
-                         combo={p: 0 for p in self.seats})
+                         combo={p: 0 for p in self.seats}, offer=self._draw_offer())
         self.result = None
         self.phase = "CATEGORY_SELECT"
         self.last_tick = self.clock()
@@ -238,7 +247,7 @@ class Game:
         self._require("CATEGORY_SELECT")
         if by is not None and by.pid != self.seats[0]:
             raise GameError("Kategorię wybiera teraz inny gracz.")
-        if category not in self.free_categories():
+        if category not in self.offered():
             raise GameError("Ta kategoria jest niedostępna.")
         files = self.slides(category)
         if not files:
@@ -461,9 +470,10 @@ class Game:
     def host_view(self) -> dict:
         d = self.duel
         playing = self.phase == "PLAY"
+        offered = self.offered()
         return {
             **self.common_view(),
-            "board": [{"category": c, "owner": self.tiles.get(c)} for c in self.categories()],
+            "board": [{"category": c, "owner": self.tiles.get(c), "offered": c in offered} for c in self.categories()],
             "slide": [d.category, d.files[d.index]] if playing else None,
             "slide_index": d.index if d else 0,
             "slides_total": len(d.files) if d else 0,
@@ -479,7 +489,7 @@ class Game:
             **self.common_view(),
             "me": p.pid,
             "chooses": chooses,
-            "categories": self.free_categories() if chooses else [],
+            "categories": self.offered() if chooses else [],
             "queue_pos": self.queue.index(p.pid) + 1 if p.pid in self.queue else 0,
         }
 
@@ -540,3 +550,7 @@ class Game:
             self.phase = "CATEGORY_SELECT"
             self.duel = Duel(time_left={p: self.rules.duel_time for p in seats}, turn=seats[1],
                              combo={p: 0 for p in seats})
+        if self.phase == "CATEGORY_SELECT":
+            free = self.free_categories()
+            if not self.duel.offer or any(c not in free for c in self.duel.offer):
+                self.duel.offer = self._draw_offer()     # starszy zapis albo zniknęła kategoria

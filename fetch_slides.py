@@ -18,9 +18,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from new_categories import EMOJI, FILES, WIKI, YEARS
+from new_categories import EMOJI, FILES, SILHOUETTES, WIKI, YEARS
 
 BASE = Path(__file__).resolve().parent
 SLIDES = BASE / "static" / "slides"
@@ -78,7 +78,7 @@ def article_images(titles: list) -> dict:
     return out
 
 
-def file_info(names: list, width: int = WIDTHS[0]) -> dict:
+def file_info(names: list, width: int = WIDTHS[0], widths: tuple = WIDTHS) -> dict:
     """nazwa pliku -> dane z adresem miniatury w standardowym rozmiarze"""
     out = {}
     for i in range(0, len(names), 50):
@@ -90,9 +90,9 @@ def file_info(names: list, width: int = WIDTHS[0]) -> dict:
             out[name] = (pages[title].get("imageinfo") or [None])[0]
     # Zdjęcia węższe niż miniatura: pytamy o następny, mniejszy rozmiar
     small = [n for n, m in out.items() if m and m["width"] <= width and not n.lower().endswith(".svg")]
-    smaller = [w for w in WIDTHS if w < width]
+    smaller = [w for w in widths if w < width]
     if small:
-        out |= file_info(small, smaller[0]) if smaller else dict.fromkeys(small)
+        out |= file_info(small, smaller[0], widths) if smaller else dict.fromkeys(small)
     return out
 
 
@@ -104,11 +104,25 @@ def save(raw: bytes, dst: Path):
     im.save(dst, quality=88, optimize=True, progressive=True)
 
 
+def save_silhouette(raw: bytes, dst: Path):
+    """Czarny kształt na białym tle, z przezroczystości ilustracji."""
+    mask = Image.open(io.BytesIO(raw)).convert("RGBA").getchannel("A")
+    mask = mask.crop(mask.point(lambda a: 255 if a > 60 else 0).getbbox())
+    zoom = 900 / max(mask.size)         # powiększenie przed progowaniem daje gładką krawędź
+    mask = mask.resize((round(mask.width * zoom), round(mask.height * zoom)), Image.Resampling.LANCZOS)
+    mask = mask.filter(ImageFilter.GaussianBlur(3)).point(lambda a: max(0, min(255, (a - 90) * 6)))
+    im = Image.new("RGB", (mask.width + 160, mask.height + 160), "white")
+    im.paste("black", (80, 80), mask)
+    im.thumbnail((1600, 1200))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst, quality=90)
+
+
 def plain(text: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())[:150]
 
 
-def fetch(category: str, files: dict) -> list:
+def fetch(category: str, files: dict, store=save, widths: tuple = WIDTHS):
     """files: odpowiedź -> nazwa pliku w Commons"""
     credited = set()
     if CREDITS.exists():
@@ -117,7 +131,7 @@ def fetch(category: str, files: dict) -> list:
     path = lambda answer: SLIDES / category / f"{answer}.jpg"
     todo = {a: f for a, f in files.items() if f and not (path(a).exists() and a in credited)}
     missing = [a for a, f in files.items() if not f]
-    info = file_info(list(todo.values())) if todo else {}
+    info = file_info(list(todo.values()), widths=widths) if todo else {}
     rows = []
     for answer, name in todo.items():
         meta = info.get(name)
@@ -126,7 +140,7 @@ def fetch(category: str, files: dict) -> list:
             continue
         try:
             if not path(answer).exists():
-                save(get(meta["thumburl"]), path(answer))
+                store(get(meta["thumburl"]), path(answer))
                 time.sleep(0.1)
         except Exception as e:
             missing.append(f"{answer} ({e})")
@@ -196,6 +210,9 @@ def main():
             files = {a: images[t] for a, t in WIKI[category].items()}
         files |= FILES.get(category, {})        # ręczny wybór pliku ma pierwszeństwo
         fetch(category, files)
+    for category, files in SILHOUETTES.items():
+        if wanted(category):
+            fetch(category, files, save_silhouette, (*WIDTHS, 330, 250))
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ def test_seven_players_from_join_to_podium(tmp_path, clock, monkeypatch, seed):
             wait(1)
 
         free = phones[chooser].post("/api/me").json()["categories"]
-        assert len(free) == 10 - duel
+        assert len(free) == min(4, 10 - duel)
         assert phones[rival].post("/api/me/choose", data={"category": free[0]}).status_code == 409
         act(chooser, "choose", category=rng.choice(free))
         st = wait(3)

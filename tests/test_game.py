@@ -83,6 +83,30 @@ def test_only_chooser_or_host_picks_free_category(d):
     assert "stary.jfif" not in d.g.duel.files
 
 
+def test_only_four_random_categories_are_offered(d, slides):
+    for i in range(8):
+        (slides / f"K{i}").mkdir()
+        (slides / f"K{i}" / "0.jpg").write_bytes(b"x")
+    (slides / "Pusta").mkdir()
+    d.join("A", "B")
+    d.g.start()
+    offer = d.g.offered()
+    chooser = d.g.players[d.g.seats[0]]
+    assert len(offer) == 4 and "Pusta" not in offer
+    assert d.g.player_view(chooser)["categories"] == offer
+    assert [b["category"] for b in d.g.host_view()["board"] if b["offered"]] == offer
+    again = Game(slides, d.g.save_file, d.g.rules, d.clock)
+    assert again.offered() == offer      # restart nie losuje od nowa
+    outside = next(c for c in d.g.free_categories() if c not in offer)
+    with pytest.raises(GameError, match="niedostępna"):
+        d.g.choose(outside)
+    d.g.choose(offer[0])
+    d.wait(3)
+    d.lose_turn_player()
+    d.g.next_duel()
+    assert len(d.g.offered()) == 4 and offer[0] not in d.g.offered()
+
+
 # ---------- pojedynek ----------
 def test_only_active_player_clock_runs(d):
     d.join("A", "B")
